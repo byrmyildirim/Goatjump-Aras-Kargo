@@ -54,10 +54,12 @@ const getDistrictFromZip = (zip: string | null | undefined): string | null => {
 };
 // --- END: Smart Address Correction Helpers ---
 
-const generateMOK = (orderNumber: string, supplierCode: string, maxLength: number = 30): string => {
+const generateMOK = (orderNumber: string, supplierCode: string, maxLength: number = 20): string => {
     const uniquePart = (Date.now() % 100000).toString().padStart(5, '0');
     const cleanedOrderNumber = orderNumber.replace(/[^a-zA-Z0-9]/g, '');
-    return `${cleanedOrderNumber}${supplierCode}${uniquePart}`.substring(0, maxLength);
+    const fixedTail = `${supplierCode}${uniquePart}`;
+    const maxOrderPart = Math.max(0, maxLength - fixedTail.length);
+    return `${cleanedOrderNumber.substring(0, maxOrderPart)}${fixedTail}`.substring(0, maxLength);
 };
 
 const escapeXml = (unsafe: string | null | undefined): string => {
@@ -86,7 +88,7 @@ export const sendPackageToAras = async (
     try {
         const pieceCount = input.pieceCount || 1;
         const suffixLength = pieceCount > 1 ? String(pieceCount).length + 1 : 0;
-        const maxMokLength = 30 - suffixLength;
+        const maxMokLength = 20 - suffixLength;
 
         const mok = generateMOK(input.orderNumber, input.supplier.supplierCode, maxMokLength);
 
@@ -126,7 +128,7 @@ export const sendPackageToAras = async (
         // We will stick to the logic: item titles joined.
         const content = escapeXml(input.items.map(i => i.title).join(', ').substring(0, 255));
 
-        const invoiceNo = escapeXml(input.orderNumber.replace('#', ''));
+        const invoiceNo = escapeXml(input.orderNumber.replace('#', '').substring(0, 20));
 
         // Sender Account Address ID logic
         let senderAddressId = input.supplier.arasAddressId;
