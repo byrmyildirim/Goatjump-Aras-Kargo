@@ -680,7 +680,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         trackingNumber: string,
         cargoCompany: string,
         trackingUrl: string,
-        admin: any
+        admin: any,
+        notifyCustomer: boolean = true
     ) => {
         // 1. Update DB
         await prisma.shipment.update({
@@ -776,7 +777,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
                                 number: trackingNumber,
                                 url: trackingUrl || undefined
                             },
-                            notifyCustomer: true
+                            notifyCustomer: notifyCustomer
                         }
                     }
                 );
@@ -926,6 +927,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         const shipmentId = formData.get("shipmentId") as string;
         const trackingNumber = formData.get("trackingNumber") as string;
         const cargoCompany = formData.get("cargoCompany") as string || "Aras Kargo";
+        const notifyCustomer = formData.get("notifyCustomer") !== "false";
 
         if (!trackingNumber) return json({ status: "error", message: "Takip numarası girilmedi." });
 
@@ -933,7 +935,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         if (!shipment) return json({ status: "error", message: "Gönderi bulunamadı." });
 
         const trackingUrl = getTrackingUrl(cargoCompany, trackingNumber);
-        const result = await updateShipmentAndShopifyWithCompany(shipment, trackingNumber, cargoCompany, trackingUrl, admin);
+        const result = await updateShipmentAndShopifyWithCompany(shipment, trackingNumber, cargoCompany, trackingUrl, admin, notifyCustomer);
         if (result.success) {
             return json({ status: "success", message: `Takip no kaydedildi: ${result.trackingNumber}` });
         } else {
@@ -1259,6 +1261,7 @@ export default function Shipments() {
     const [selectedManualShipment, setSelectedManualShipment] = useState<any | null>(null);
     const [manualTrackingNo, setManualTrackingNo] = useState("");
     const [selectedCargoCompany, setSelectedCargoCompany] = useState("Aras Kargo");
+    const [notifyCustomerOnManual, setNotifyCustomerOnManual] = useState(true);
     
     // Manual status
     const [manualStatusShipment, setManualStatusShipment] = useState<any | null>(null);
@@ -1679,6 +1682,7 @@ export default function Shipments() {
                                                                     setSelectedManualShipment(shipment);
                                                                     setManualTrackingNo("");
                                                                     setSelectedCargoCompany("Aras Kargo");
+                                                                    setNotifyCustomerOnManual(true);
                                                                 }}
                                                             />
                                                         </Tooltip>
@@ -1825,6 +1829,7 @@ export default function Shipments() {
                                 form.append("shipmentId", selectedManualShipment.id);
                                 form.append("trackingNumber", manualTrackingNo);
                                 form.append("cargoCompany", selectedCargoCompany);
+                                form.append("notifyCustomer", String(notifyCustomerOnManual));
                                 fetcher.submit(form, { method: "POST" });
                                 setSelectedManualShipment(null);
                             },
@@ -1845,6 +1850,11 @@ export default function Shipments() {
                                     onChange={setManualTrackingNo}
                                     autoComplete="off"
                                     placeholder="Örn: 1234567890"
+                                />
+                                <Checkbox
+                                    label="Müşteriye bildir (Kargo takip e-postası gönder)"
+                                    checked={notifyCustomerOnManual}
+                                    onChange={setNotifyCustomerOnManual}
                                 />
                             </BlockStack>
                         </Modal.Section>
